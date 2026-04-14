@@ -1,0 +1,15 @@
+.vscode/
+!.vscode/extensions.json
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+.venv/
+.pytest_cache/
+prompts/
+CONTEXT.md
+GEMINI.md
+.mypy_cache/
+.ruff_cache/
+plans/tasks/
