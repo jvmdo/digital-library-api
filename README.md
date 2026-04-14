@@ -37,6 +37,18 @@ This project follows a modern, scalable architecture based on the official FastA
 - **OAuth2 Password Flow**: Implementation for user login and token generation.
 - **Dependency-Based Auth**: Authentication and authorization (e.g., superuser checks) are implemented as FastAPI dependencies, making them reusable across routes.
 
+### Data Modeling
+
+See [the schema design](docs/schema-design.sql). Below are few design decisions I think it's worth justify.
+
+- I prefer to not store values that can be derived on query time.
+
+- `authors` table is needed because the requirement states "books are linked to an author". Storing author names directly on `book` would force duplication.
+
+- `book_authors` is a pure junction table.
+
+- `book_copies` is added because the loan system needs to track physical copies, not just titles. Without it, we can't lend the same book to two users simultaneously. `books` holds bibliographic data; `book_copies` holds inventory. This avoids redundant columns like `available_quantity` or `is_available` that can become inconsistent.
+
 ## Design Philosophy & Trade-offs
 
 This project is intentionally optimized for **speed and simplicity**. By using **SQLModel** and a unified **CRUD pattern**, boilerplate is significantly reduced.
