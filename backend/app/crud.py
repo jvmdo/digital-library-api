@@ -7,6 +7,8 @@ from app.core.security import get_password_hash, verify_password
 from app.models import (
     Author,
     AuthorCreate,
+    Book,
+    BookCreate,
     Item,
     ItemCreate,
     User,
@@ -93,3 +95,30 @@ def get_author_by_name(*, session: Session, name: str) -> Author | None:
 def get_author_by_id(*, session: Session, author_id: uuid.UUID) -> Author | None:
     session_author = session.get(Author, author_id)
     return session_author
+
+
+def create_book(*, session: Session, book_in: BookCreate) -> Book:
+    # Exclude author_ids from validation as it's not in the Book table model
+    db_obj = Book.model_validate(book_in)
+
+    # Handle author associations
+    for author_id in book_in.author_ids:
+        author = session.get(Author, author_id)
+        if author:
+            db_obj.authors.append(author)
+
+    session.add(db_obj)
+    session.commit()
+    session.refresh(db_obj)
+    return db_obj
+
+
+def get_book_by_isbn(*, session: Session, isbn: str) -> Book | None:
+    statement = select(Book).where(Book.isbn == isbn)
+    session_book = session.exec(statement).first()
+    return session_book
+
+
+def get_book_by_id(*, session: Session, book_id: uuid.UUID) -> Book | None:
+    session_book = session.get(Book, book_id)
+    return session_book

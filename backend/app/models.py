@@ -67,6 +67,11 @@ class UsersPublic(SQLModel):
     count: int
 
 
+class BookAuthor(SQLModel, table=True):
+    book_id: uuid.UUID = Field(foreign_key="book.id", primary_key=True)
+    author_id: uuid.UUID = Field(foreign_key="author.id", primary_key=True)
+
+
 # Shared properties
 class AuthorBase(SQLModel):
     name: str = Field(min_length=1, max_length=150)
@@ -89,6 +94,7 @@ class Author(AuthorBase, table=True):
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),  # type: ignore
     )
+    books: list["Book"] = Relationship(back_populates="authors", link_model=BookAuthor)
 
 
 # Properties to return via API, id is always required
@@ -99,6 +105,46 @@ class AuthorPublic(AuthorBase):
 
 class AuthorsPublic(SQLModel):
     data: list[AuthorPublic]
+    count: int
+
+
+# Shared properties
+class BookBase(SQLModel):
+    title: str = Field(min_length=1, max_length=255)
+    isbn: str | None = Field(default=None, unique=True, max_length=20)
+    publication_year: int | None = Field(default=None)
+
+
+# Properties to receive via API on creation
+class BookCreate(BookBase):
+    author_ids: list[uuid.UUID]
+
+
+# Properties to receive via API on update
+class BookUpdate(BookBase):
+    title: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]
+    author_ids: list[uuid.UUID] | None = None
+
+
+# Database model, database table inferred from class name
+class Book(BookBase, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    created_at: datetime | None = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    authors: list["Author"] = Relationship(back_populates="books", link_model=BookAuthor)
+
+
+# Properties to return via API, id is always required
+class BookPublic(BookBase):
+    id: uuid.UUID
+    created_at: datetime | None = None
+    authors: list[AuthorPublic] = []
+
+
+class BooksPublic(SQLModel):
+    data: list[BookPublic]
     count: int
 
 
