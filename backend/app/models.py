@@ -134,6 +134,7 @@ class Book(BookBase, table=True):
         sa_type=DateTime(timezone=True),  # type: ignore
     )
     authors: list["Author"] = Relationship(back_populates="books", link_model=BookAuthor)
+    copies: list["BookCopy"] = Relationship(back_populates="book", cascade_delete=True)
 
 
 # Properties to return via API, id is always required
@@ -145,6 +146,43 @@ class BookPublic(BookBase):
 
 class BooksPublic(SQLModel):
     data: list[BookPublic]
+    count: int
+
+
+# Shared properties
+class BookCopyBase(SQLModel):
+    book_id: uuid.UUID = Field(foreign_key="book.id", nullable=False)
+    acquisition_date: datetime | None = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+
+
+# Properties to receive via API on creation
+class BookCopyCreate(BookCopyBase):
+    pass
+
+
+# Properties to receive via API on update
+class BookCopyUpdate(SQLModel):
+    book_id: uuid.UUID | None = None
+    acquisition_date: datetime | None = None
+
+
+# Database model
+class BookCopy(BookCopyBase, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+
+    book: Book = Relationship(back_populates="copies")
+
+
+# Properties to return via API
+class BookCopyPublic(BookCopyBase):
+    id: uuid.UUID
+
+
+class BookCopiesPublic(SQLModel):
+    data: list[BookCopyPublic]
     count: int
 
 

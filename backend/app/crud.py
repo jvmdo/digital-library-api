@@ -8,6 +8,8 @@ from app.models import (
     Author,
     AuthorCreate,
     Book,
+    BookCopy,
+    BookCopyCreate,
     BookCreate,
     Item,
     ItemCreate,
@@ -122,3 +124,27 @@ def get_book_by_isbn(*, session: Session, isbn: str) -> Book | None:
 def get_book_by_id(*, session: Session, book_id: uuid.UUID) -> Book | None:
     session_book = session.get(Book, book_id)
     return session_book
+
+
+def create_book_copy(*, session: Session, book_copy_in: BookCopyCreate) -> BookCopy:
+    db_obj = BookCopy.model_validate(book_copy_in)
+    session.add(db_obj)
+    session.commit()
+    session.refresh(db_obj)
+    return db_obj
+
+
+def get_book_copy_by_id(*, session: Session, copy_id: uuid.UUID) -> BookCopy | None:
+    session_copy = session.get(BookCopy, copy_id)
+    return session_copy
+
+
+def get_book_copies(
+    *, session: Session, book_id: uuid.UUID | None = None, skip: int = 0, limit: int = 100
+) -> list[BookCopy]:
+    statement = select(BookCopy)
+    if book_id:
+        statement = statement.where(BookCopy.book_id == book_id)
+    statement = statement.offset(skip).limit(limit)
+    session_copies = session.exec(statement).all()
+    return list(session_copies)
