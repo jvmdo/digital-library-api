@@ -68,6 +68,41 @@ class UsersPublic(SQLModel):
 
 
 # Shared properties
+class AuthorBase(SQLModel):
+    name: str = Field(min_length=1, max_length=150)
+
+
+# Properties to receive via API on creation
+class AuthorCreate(AuthorBase):
+    pass
+
+
+# Properties to receive via API on update
+class AuthorUpdate(AuthorBase):
+    name: str | None = Field(default=None, min_length=1, max_length=150)  # type: ignore[assignment]
+
+
+# Database model, database table inferred from class name
+class Author(AuthorBase, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    created_at: datetime | None = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+
+
+# Properties to return via API, id is always required
+class AuthorPublic(AuthorBase):
+    id: uuid.UUID
+    created_at: datetime | None = None
+
+
+class AuthorsPublic(SQLModel):
+    data: list[AuthorPublic]
+    count: int
+
+
+# Shared properties
 class ItemBase(SQLModel):
     title: str = Field(min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=255)
