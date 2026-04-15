@@ -1,12 +1,56 @@
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 
 from app import crud
 from app.api.deps import CurrentUser, SessionDep
-from app.models import LoanCreate, LoanPublic
+from app.models import LoanCreate, LoanPublic, LoansPublic
 
 router = APIRouter(prefix="/loans", tags=["loans"])
+
+
+@router.get("/", response_model=LoansPublic)
+def read_loans(
+    session: SessionDep,
+    current_user: CurrentUser,
+    status: Literal["all", "active", "overdue"] = "all",
+    skip: int = 0,
+    limit: int = 100,
+) -> Any:
+    """
+    Retrieve loans.
+    """
+    user_id = None if current_user.is_superuser else current_user.id
+    is_active = None
+    is_overdue = None
+
+    if status == "active":
+        is_active = True
+    elif status == "overdue":
+        is_overdue = True
+
+    loans = crud.get_loans(
+        session=session,
+        user_id=user_id,
+        is_active=is_active,
+        is_overdue=is_overdue,
+        skip=skip,
+        limit=limit,
+    )
+    # For count, we need a separate logic if we want exact count of filtered results
+    count = len(
+        crud.get_loans(
+            session=session,
+            user_id=user_id,
+            is_active=is_active,
+            is_overdue=is_overdue,
+            limit=None,  # type: ignore
+        )
+    )
+
+    return LoansPublic(
+        data=[LoanPublic.model_validate(loan) for loan in loans], count=count
+    )
 
 
 @router.post("/", response_model=LoanPublic)

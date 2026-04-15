@@ -198,10 +198,11 @@ class LoanBase(SQLModel):
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),  # type: ignore
     )
-    due_date: datetime = Field(sa_type=DateTime(timezone=True))  # type: ignore
+    due_date: datetime = Field(sa_type=DateTime(timezone=True), index=True)  # type: ignore
     returned_at: datetime | None = Field(
         default=None,
         sa_type=DateTime(timezone=True),  # type: ignore
+        index=True,
     )
 
 

@@ -143,7 +143,11 @@ def get_book_copy_by_id(*, session: Session, copy_id: uuid.UUID) -> BookCopy | N
 
 
 def get_book_copies(
-    *, session: Session, book_id: uuid.UUID | None = None, skip: int = 0, limit: int = 100
+    *,
+    session: Session,
+    book_id: uuid.UUID | None = None,
+    skip: int = 0,
+    limit: int = 100,
 ) -> list[BookCopy]:
     statement = select(BookCopy)
     if book_id:
@@ -185,3 +189,44 @@ def create_loan(*, session: Session, loan_in: LoanCreate, user_id: uuid.UUID) ->
     session.commit()
     session.refresh(db_obj)
     return db_obj
+
+
+def get_loans(
+    *,
+    session: Session,
+    user_id: uuid.UUID | None = None,
+    is_active: bool | None = None,
+    is_overdue: bool | None = None,
+    skip: int = 0,
+    limit: int = 100,
+) -> list[Loan]:
+    statement = select(Loan)
+    if user_id:
+        statement = statement.where(Loan.user_id == user_id)
+
+    if is_active is not None:
+        if is_active:
+            statement = statement.where(Loan.returned_at == None)  # noqa: E711
+        else:
+            statement = statement.where(Loan.returned_at != None)  # noqa: E711
+
+    if is_overdue is not None:
+        now = datetime.now(timezone.utc)
+        if is_overdue:
+            # Overdue means active AND past due date
+            statement = statement.where(Loan.returned_at == None)  # noqa: E711
+            statement = statement.where(Loan.due_date < now)
+        else:
+            # Not overdue (either returned OR active but not past due date)
+            from sqlmodel import or_
+
+            statement = statement.where(
+                or_(
+                    Loan.returned_at != None,  # noqa: E711
+                    Loan.due_date >= now,
+                )
+            )
+
+    statement = statement.offset(skip).limit(limit)
+    session_loans = session.exec(statement).all()
+    return list(session_loans)
