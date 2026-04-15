@@ -5,19 +5,17 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import col, delete, func, select
 
 from app import crud
-from app.api.deps import (
-    CurrentUser,
-    SessionDep,
-    get_current_active_superuser,
-)
+from app.api.deps import CurrentUser, SessionDep, get_current_active_superuser
 from app.core.config import settings
 from app.core.security import get_password_hash, verify_password
 from app.models import (
     Item,
+    LoanPublic,
     Message,
     UpdatePassword,
     User,
     UserCreate,
+    UserLoansPublic,
     UserPublic,
     UserRegister,
     UsersPublic,
@@ -177,6 +175,36 @@ def read_user_by_id(
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     return user
+
+
+@router.get("/{user_id}/loans", response_model=UserLoansPublic)
+def read_user_loans(
+    *,
+    session: SessionDep,
+    user_id: uuid.UUID,
+    current_user: CurrentUser,
+    skip: int = 0,
+    limit: int = 100,
+) -> Any:
+    """
+    Get loan history for a specific user.
+    """
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if user_id != current_user.id and not current_user.is_superuser:
+        raise HTTPException(
+            status_code=403,
+            detail="The user doesn't have enough privileges",
+        )
+
+    loans = crud.get_loans(session=session, user_id=user_id, skip=skip, limit=limit)
+    count = crud.get_loans_count_by_user(session=session, user_id=user_id)
+
+    return UserLoansPublic(
+        data=[LoanPublic.model_validate(loan) for loan in loans], count=count
+    )
 
 
 @router.patch(

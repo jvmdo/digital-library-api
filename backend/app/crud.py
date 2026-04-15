@@ -169,6 +169,12 @@ def get_active_loans_count_for_user(*, session: Session, user_id: uuid.UUID) -> 
     return count
 
 
+def get_loans_count_by_user(*, session: Session, user_id: uuid.UUID) -> int:
+    statement = select(func.count()).select_from(Loan).where(Loan.user_id == user_id)
+    count = session.exec(statement).one()
+    return count
+
+
 def is_book_copy_available(*, session: Session, copy_id: uuid.UUID) -> bool:
     statement = (
         select(func.count())

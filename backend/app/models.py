@@ -230,6 +230,11 @@ class LoansPublic(SQLModel):
     count: int
 
 
+class UserLoansPublic(SQLModel):
+    data: list[LoanPublic]
+    count: int
+
+
 # Shared properties
 class ItemBase(SQLModel):
     title: str = Field(min_length=1, max_length=255)
