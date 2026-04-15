@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from sqlmodel import Session
 
 from app import crud
@@ -191,3 +192,31 @@ def test_return_loan_overdue(db: Session) -> None:
     assert returned_loan.returned_at is not None
     # 2 days and some hours = 3 days fine = 3 * 2.0 = 6.0
     assert returned_loan.fine_amount == 6.0
+
+
+def test_create_loan_limit_enforced(db: Session) -> None:
+    user_in = UserCreate(email=random_email(), password=random_lower_string())
+    user = crud.create_user(session=db, user_create=user_in)
+    book_in = BookCreate(
+        title=random_lower_string(), isbn=random_lower_string()[:20], author_ids=[]
+    )
+    book = crud.create_book(session=db, book_in=book_in)
+
+    copies = [
+        crud.create_book_copy(session=db, book_copy_in=BookCopyCreate(book_id=book.id))
+        for _ in range(4)
+    ]
+
+    # Create 3 loans successfully
+    for i in range(3):
+        crud.create_loan(
+            session=db, loan_in=LoanCreate(book_copy_id=copies[i].id), user_id=user.id
+        )
+
+    # Attempt 4th loan
+    with pytest.raises(
+        ValueError, match="User has reached the maximum limit of 3 active loans"
+    ):
+        crud.create_loan(
+            session=db, loan_in=LoanCreate(book_copy_id=copies[3].id), user_id=user.id
+        )

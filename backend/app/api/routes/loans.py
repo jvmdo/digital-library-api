@@ -70,17 +70,12 @@ def create_loan(
     if not crud.is_book_copy_available(session=session, copy_id=loan_in.book_copy_id):
         raise HTTPException(status_code=400, detail="This book copy is already on loan")
 
-    # Check user loan limit
-    active_loans_count = crud.get_active_loans_count_for_user(
-        session=session, user_id=current_user.id
-    )
-    if active_loans_count >= 3:
-        raise HTTPException(
-            status_code=400,
-            detail="User has reached the maximum limit of 3 active loans",
+    try:
+        loan = crud.create_loan(
+            session=session, loan_in=loan_in, user_id=current_user.id
         )
-
-    loan = crud.create_loan(session=session, loan_in=loan_in, user_id=current_user.id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     return loan
 
 

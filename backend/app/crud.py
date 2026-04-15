@@ -181,6 +181,12 @@ def is_book_copy_available(*, session: Session, copy_id: uuid.UUID) -> bool:
 
 
 def create_loan(*, session: Session, loan_in: LoanCreate, user_id: uuid.UUID) -> Loan:
+    active_loans_count = get_active_loans_count_for_user(
+        session=session, user_id=user_id
+    )
+    if active_loans_count >= 3:
+        raise ValueError("User has reached the maximum limit of 3 active loans")
+
     now = datetime.now(timezone.utc)
     due_date = now + timedelta(days=14)
     db_obj = Loan.model_validate(
