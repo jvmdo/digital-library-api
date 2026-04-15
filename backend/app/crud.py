@@ -1,3 +1,4 @@
+import math
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -230,3 +231,24 @@ def get_loans(
     statement = statement.offset(skip).limit(limit)
     session_loans = session.exec(statement).all()
     return list(session_loans)
+
+
+def get_loan_by_id(*, session: Session, loan_id: uuid.UUID) -> Loan | None:
+    return session.get(Loan, loan_id)
+
+
+def return_loan(*, session: Session, db_loan: Loan) -> Loan:
+    now = datetime.now(timezone.utc)
+    db_loan.returned_at = now
+
+    if now > db_loan.due_date:
+        seconds_overdue = (now - db_loan.due_date).total_seconds()
+        days_overdue = math.ceil(seconds_overdue / 86400)
+        db_loan.fine_amount = float(days_overdue * 2.0)
+    else:
+        db_loan.fine_amount = 0.0
+
+    session.add(db_loan)
+    session.commit()
+    session.refresh(db_loan)
+    return db_loan

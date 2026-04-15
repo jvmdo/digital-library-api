@@ -204,6 +204,7 @@ class LoanBase(SQLModel):
         sa_type=DateTime(timezone=True),  # type: ignore
         index=True,
     )
+    fine_amount: float = Field(default=0.0)
 
 
 # Properties to receive via API on creation

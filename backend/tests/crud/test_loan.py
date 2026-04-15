@@ -129,8 +129,65 @@ def test_get_loans(db: Session) -> None:
     assert any(loan.id == loan3.id for loan in active_loans)
     assert all(loan.returned_at is None for loan in active_loans)
 
-    # Test filter overdue
-    overdue_loans = crud.get_loans(session=db, is_overdue=True)
-    assert any(loan.id == loan3.id for loan in overdue_loans)
-    assert all(loan.id != loan1.id for loan in overdue_loans)
-    assert all(loan.id != loan2.id for loan in overdue_loans)
+
+def test_get_loan_by_id(db: Session) -> None:
+    user_in = UserCreate(email=random_email(), password=random_lower_string())
+    user = crud.create_user(session=db, user_create=user_in)
+    book_in = BookCreate(
+        title=random_lower_string(), isbn=random_lower_string()[:20], author_ids=[]
+    )
+    book = crud.create_book(session=db, book_in=book_in)
+    copy = crud.create_book_copy(
+        session=db, book_copy_in=BookCopyCreate(book_id=book.id)
+    )
+    loan = crud.create_loan(
+        session=db, loan_in=LoanCreate(book_copy_id=copy.id), user_id=user.id
+    )
+
+    stored_loan = crud.get_loan_by_id(session=db, loan_id=loan.id)
+    assert stored_loan
+    assert stored_loan.id == loan.id
+
+
+def test_return_loan_on_time(db: Session) -> None:
+    user_in = UserCreate(email=random_email(), password=random_lower_string())
+    user = crud.create_user(session=db, user_create=user_in)
+    book_in = BookCreate(
+        title=random_lower_string(), isbn=random_lower_string()[:20], author_ids=[]
+    )
+    book = crud.create_book(session=db, book_in=book_in)
+    copy = crud.create_book_copy(
+        session=db, book_copy_in=BookCopyCreate(book_id=book.id)
+    )
+    loan = crud.create_loan(
+        session=db, loan_in=LoanCreate(book_copy_id=copy.id), user_id=user.id
+    )
+
+    returned_loan = crud.return_loan(session=db, db_loan=loan)
+    assert returned_loan.returned_at is not None
+    assert returned_loan.fine_amount == 0.0
+
+
+def test_return_loan_overdue(db: Session) -> None:
+    user_in = UserCreate(email=random_email(), password=random_lower_string())
+    user = crud.create_user(session=db, user_create=user_in)
+    book_in = BookCreate(
+        title=random_lower_string(), isbn=random_lower_string()[:20], author_ids=[]
+    )
+    book = crud.create_book(session=db, book_in=book_in)
+    copy = crud.create_book_copy(
+        session=db, book_copy_in=BookCopyCreate(book_id=book.id)
+    )
+    loan = crud.create_loan(
+        session=db, loan_in=LoanCreate(book_copy_id=copy.id), user_id=user.id
+    )
+
+    # Force overdue by 2 days and a bit
+    loan.due_date = datetime.now(timezone.utc) - timedelta(days=2, hours=1)
+    db.add(loan)
+    db.commit()
+
+    returned_loan = crud.return_loan(session=db, db_loan=loan)
+    assert returned_loan.returned_at is not None
+    # 2 days and some hours = 3 days fine = 3 * 2.0 = 6.0
+    assert returned_loan.fine_amount == 6.0

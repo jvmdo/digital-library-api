@@ -1,3 +1,4 @@
+import uuid
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
@@ -81,3 +82,23 @@ def create_loan(
 
     loan = crud.create_loan(session=session, loan_in=loan_in, user_id=current_user.id)
     return loan
+
+
+@router.post("/{id}/return", response_model=LoanPublic)
+def return_book_loan(
+    *, session: SessionDep, current_user: CurrentUser, id: uuid.UUID
+) -> Any:
+    """
+    Process book return.
+    """
+    loan = crud.get_loan_by_id(session=session, loan_id=id)
+    if not loan:
+        raise HTTPException(status_code=404, detail="Loan not found")
+
+    if loan.returned_at:
+        raise HTTPException(status_code=400, detail="Loan already returned")
+
+    if not current_user.is_superuser and loan.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not enough permissions")
+
+    return crud.return_loan(session=session, db_loan=loan)

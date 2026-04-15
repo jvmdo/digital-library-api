@@ -194,3 +194,68 @@ def test_read_loans_filtering_and_ownership(
     )
     assert response.status_code == 200
     assert all(loan["returned_at"] is None for loan in response.json()["data"])
+
+
+def test_return_book_loan(
+    client: TestClient,
+    db: Session,
+) -> None:
+    # 1. Create User and their loan
+    u1_in = UserCreate(email=random_email(), password=random_lower_string())
+    crud.create_user(session=db, user_create=u1_in)
+    h1 = authentication_token_from_email(client=client, email=u1_in.email, db=db)
+
+    book_in = BookCreate(
+        title=random_lower_string(), isbn=random_lower_string()[:20], author_ids=[]
+    )
+    book = crud.create_book(session=db, book_in=book_in)
+    copy = crud.create_book_copy(
+        session=db, book_copy_in=BookCopyCreate(book_id=book.id)
+    )
+
+    resp = client.post(
+        f"{settings.API_V1_STR}/loans/",
+        headers=h1,
+        json={"book_copy_id": str(copy.id)},
+    )
+    loan_id = resp.json()["id"]
+
+    # 2. Return the book
+    response = client.post(
+        f"{settings.API_V1_STR}/loans/{loan_id}/return",
+        headers=h1,
+    )
+    assert response.status_code == 200
+    content = response.json()
+    assert content["returned_at"] is not None
+    assert content["fine_amount"] == 0.0
+
+    # 3. Try to return again
+    response = client.post(
+        f"{settings.API_V1_STR}/loans/{loan_id}/return",
+        headers=h1,
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Loan already returned"
+
+    # 4. Try to return someone else's loan
+    u2_in = UserCreate(email=random_email(), password=random_lower_string())
+    crud.create_user(session=db, user_create=u2_in)
+    h2 = authentication_token_from_email(client=client, email=u2_in.email, db=db)
+
+    copy2 = crud.create_book_copy(
+        session=db, book_copy_in=BookCopyCreate(book_id=book.id)
+    )
+    resp2 = client.post(
+        f"{settings.API_V1_STR}/loans/",
+        headers=h2,
+        json={"book_copy_id": str(copy2.id)},
+    )
+    loan2_id = resp2.json()["id"]
+
+    response = client.post(
+        f"{settings.API_V1_STR}/loans/{loan2_id}/return",
+        headers=h1,  # User 1 trying to return User 2's loan
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Not enough permissions"
