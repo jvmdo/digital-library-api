@@ -1,7 +1,8 @@
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from app.core.security import get_password_hash, verify_password
 from app.models import (
@@ -13,6 +14,8 @@ from app.models import (
     BookCreate,
     Item,
     ItemCreate,
+    Loan,
+    LoanCreate,
     User,
     UserCreate,
     UserUpdate,
@@ -148,3 +151,37 @@ def get_book_copies(
     statement = statement.offset(skip).limit(limit)
     session_copies = session.exec(statement).all()
     return list(session_copies)
+
+
+def get_active_loans_count_for_user(*, session: Session, user_id: uuid.UUID) -> int:
+    statement = (
+        select(func.count())
+        .select_from(Loan)
+        .where(Loan.user_id == user_id)
+        .where(Loan.returned_at == None)  # noqa: E711
+    )
+    count = session.exec(statement).one()
+    return count
+
+
+def is_book_copy_available(*, session: Session, copy_id: uuid.UUID) -> bool:
+    statement = (
+        select(func.count())
+        .select_from(Loan)
+        .where(Loan.book_copy_id == copy_id)
+        .where(Loan.returned_at == None)  # noqa: E711
+    )
+    count = session.exec(statement).one()
+    return count == 0
+
+
+def create_loan(*, session: Session, loan_in: LoanCreate, user_id: uuid.UUID) -> Loan:
+    now = datetime.now(timezone.utc)
+    due_date = now + timedelta(days=14)
+    db_obj = Loan.model_validate(
+        loan_in, update={"user_id": user_id, "borrowed_at": now, "due_date": due_date}
+    )
+    session.add(db_obj)
+    session.commit()
+    session.refresh(db_obj)
+    return db_obj

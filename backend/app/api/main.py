@@ -5,6 +5,7 @@ from app.api.routes import (
     book_copies,
     books,
     items,
+    loans,
     login,
     private,
     users,
@@ -18,6 +19,7 @@ api_router.include_router(users.router)
 api_router.include_router(authors.router)
 api_router.include_router(books.router)
 api_router.include_router(book_copies.router)
+api_router.include_router(loans.router)
 api_router.include_router(utils.router)
 api_router.include_router(items.router)
 

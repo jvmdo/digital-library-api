@@ -54,6 +54,7 @@ class User(UserBase, table=True):
         sa_type=DateTime(timezone=True),  # type: ignore
     )
     items: list["Item"] = Relationship(back_populates="owner", cascade_delete=True)
+    loans: list["Loan"] = Relationship(back_populates="user", cascade_delete=True)
 
 
 # Properties to return via API, id is always required
@@ -133,7 +134,9 @@ class Book(BookBase, table=True):
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),  # type: ignore
     )
-    authors: list["Author"] = Relationship(back_populates="books", link_model=BookAuthor)
+    authors: list["Author"] = Relationship(
+        back_populates="books", link_model=BookAuthor
+    )
     copies: list["BookCopy"] = Relationship(back_populates="book", cascade_delete=True)
 
 
@@ -174,6 +177,7 @@ class BookCopy(BookCopyBase, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
 
     book: Book = Relationship(back_populates="copies")
+    loans: list["Loan"] = Relationship(back_populates="book_copy", cascade_delete=True)
 
 
 # Properties to return via API
@@ -183,6 +187,44 @@ class BookCopyPublic(BookCopyBase):
 
 class BookCopiesPublic(SQLModel):
     data: list[BookCopyPublic]
+    count: int
+
+
+# Shared properties
+class LoanBase(SQLModel):
+    user_id: uuid.UUID = Field(foreign_key="user.id", nullable=False)
+    book_copy_id: uuid.UUID = Field(foreign_key="bookcopy.id", nullable=False)
+    borrowed_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    due_date: datetime = Field(sa_type=DateTime(timezone=True))  # type: ignore
+    returned_at: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+
+
+# Properties to receive via API on creation
+class LoanCreate(SQLModel):
+    book_copy_id: uuid.UUID
+
+
+# Database model
+class Loan(LoanBase, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+
+    user: User = Relationship(back_populates="loans")
+    book_copy: BookCopy = Relationship(back_populates="loans")
+
+
+# Properties to return via API
+class LoanPublic(LoanBase):
+    id: uuid.UUID
+
+
+class LoansPublic(SQLModel):
+    data: list[LoanPublic]
     count: int
 
 
